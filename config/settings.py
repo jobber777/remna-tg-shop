@@ -53,6 +53,20 @@ class Settings(BaseSettings):
     CRYPTOPAY_CURRENCY_TYPE: str = Field(default="fiat")
     CRYPTOPAY_ASSET: str = Field(default="RUB")
     CRYPTOPAY_ENABLED: bool = Field(default=True)
+    
+    NOWPAYMENTS_ENABLED: bool = Field(default=False)
+    NOWPAYMENTS_API_KEY: Optional[str] = None
+    NOWPAYMENTS_IPN_SECRET: Optional[str] = None
+    NOWPAYMENTS_PAY_CURRENCY: str = Field(
+        default="usdttrc20",
+        description="Default cryptocurrency for payments (e.g., btc, eth, usdttrc20, ltc)"
+    )
+    NOWPAYMENTS_PRICE_CURRENCY: str = Field(
+        default="usd",
+        description="Currency for displaying prices (e.g., usd, eur, rub)"
+    )
+    NOWPAYMENTS_SUCCESS_URL: Optional[str] = Field(default=None)
+    NOWPAYMENTS_CANCEL_URL: Optional[str] = Field(default=None)
     PLATEGA_ENABLED: bool = Field(default=False)
     PLATEGA_BASE_URL: str = Field(default="https://app.platega.io")
     PLATEGA_MERCHANT_ID: Optional[str] = None
@@ -330,6 +344,19 @@ class Settings(BaseSettings):
         base = self.WEBHOOK_BASE_URL
         if base:
             return f"{base.rstrip('/')}{self.platega_webhook_path}"
+        return None
+
+    @computed_field
+    @property
+    def nowpayments_webhook_path(self) -> str:
+        return "/webhook/nowpayments"
+
+    @computed_field
+    @property
+    def nowpayments_full_webhook_url(self) -> Optional[str]:
+        base = self.WEBHOOK_BASE_URL
+        if base:
+            return f"{base.rstrip('/')}{self.nowpayments_webhook_path}"
         return None
 
     # Computed YooKassa receipt fields based on recurring toggle

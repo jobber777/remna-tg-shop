@@ -164,6 +164,11 @@ def get_payment_method_keyboard(months: int, price: float,
                 text=_("pay_with_cryptopay_button"),
                 callback_data=f"pay_crypto:{value_str}:{price}{mode_suffix}",
             )
+        elif method == "nowpayments" and settings.NOWPAYMENTS_ENABLED:
+            builder.button(
+                text=_("pay_with_nowpayments_button"),
+                callback_data=f"pay_nowpayments:{value_str}:{price}{mode_suffix}",
+            )
     builder.button(text=_(key="cancel_button"),
                    callback_data="main_action:subscribe")
     builder.adjust(1)

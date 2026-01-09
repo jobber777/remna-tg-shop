@@ -32,6 +32,7 @@ async def build_and_start_web_app(
         "panel_webhook_service",
         "platega_service",
         "severpay_service",
+        "nowpayments_service",
     ):
         # Access dispatcher workflow_data directly to avoid sequence protocol issues
         if hasattr(dp, "workflow_data") and key in dp.workflow_data:  # type: ignore
@@ -54,11 +55,17 @@ async def build_and_start_web_app(
     from bot.services.freekassa_service import freekassa_webhook_route
     from bot.services.platega_service import platega_webhook_route
     from bot.services.severpay_service import severpay_webhook_route
+    from bot.services.nowpayments_service import nowpayments_webhook_route
 
     cp_path = settings.cryptopay_webhook_path
     if cp_path.startswith("/"):
         app.router.add_post(cp_path, cryptopay_webhook_route)
         logging.info(f"CryptoPay webhook route configured at: [POST] {cp_path}")
+
+    np_path = settings.nowpayments_webhook_path
+    if np_path.startswith("/"):
+        app.router.add_post(np_path, nowpayments_webhook_route)
+        logging.info(f"NOWPayments webhook route configured at: [POST] {np_path}")
 
     fk_path = settings.freekassa_webhook_path
     if fk_path.startswith("/"):
