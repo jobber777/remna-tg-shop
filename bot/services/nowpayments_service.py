@@ -189,14 +189,25 @@ class NOWPaymentsService:
             logging.warning("NOWPayments IPN secret not configured, skipping signature verification")
             return True
 
-        sorted_data = json.dumps(json.loads(request_data), sort_keys=True, separators=(',', ':'))
-        expected_signature = hmac.new(
-            self.ipn_secret.encode('utf-8'),
-            sorted_data.encode('utf-8'),
-            hashlib.sha512
-        ).hexdigest()
+        try:
+            # NOWPayments expects the signature to be calculated on the sorted JSON
+            sorted_data = json.dumps(json.loads(request_data), sort_keys=True, separators=(',', ':'))
+            expected_signature = hmac.new(
+                self.ipn_secret.encode('utf-8'),
+                sorted_data.encode('utf-8'),
+                hashlib.sha512
+            ).hexdigest()
 
-        return hmac.compare_digest(signature, expected_signature)
+            is_valid = hmac.compare_digest(signature, expected_signature)
+            
+            if not is_valid:
+                logging.warning(f"NOWPayments signature mismatch. Received: {signature[:20]}..., Expected: {expected_signature[:20]}...")
+                logging.debug(f"Sorted data used for signature: {sorted_data[:200]}...")
+            
+            return is_valid
+        except Exception as e:
+            logging.error(f"Error verifying NOWPayments signature: {e}", exc_info=True)
+            return False
 
     async def process_webhook(self, request: web.Request) -> web.Response:
         """Process NOWPayments IPN webhook."""
