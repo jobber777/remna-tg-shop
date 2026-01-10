@@ -144,15 +144,15 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
     </div>
     <p class=\"muted\">After payment, we will activate automatically once NOWPayments sends confirmation.</p>
   </div>
-<script>
-  function copyAddr() {
-    const t = document.getElementById('addr').innerText;
-    navigator.clipboard.writeText(t).then(()=>alert('Copied'));
-  }
-  function copyAmount() {
-    navigator.clipboard.writeText('{_escape(amount_str)}').then(()=>alert('Copied'));
-  }
-</script>
+  <script>
+    function copyAddr() {
+      var t = document.getElementById('addr').innerText;
+      navigator.clipboard.writeText(t).then(function(){ alert('Copied'); });
+    }
+    function copyAmount() {
+      navigator.clipboard.writeText('{_escape(amount_str)}').then(function(){ alert('Copied'); });
+    }
+  </script>
 </body>
 </html>"""
 
