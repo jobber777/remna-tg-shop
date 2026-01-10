@@ -2,7 +2,7 @@ import logging
 import json
 import hmac
 import hashlib
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, TypedDict
 
 from aiogram import Bot
 from aiohttp import web, ClientSession
@@ -20,9 +20,21 @@ from bot.utils.text_sanitizer import sanitize_display_name, username_for_display
 from bot.utils.config_link import prepare_config_links
 
 
+class NowPaymentsCreateResult(TypedDict, total=False):
+    payment_id: str
+    invoice_url: str
+    payment_url: str
+    pay_url: str
+    pay_address: str
+    pay_amount: float
+    pay_currency: str
+    price_amount: float
+    price_currency: str
+    valid_until: str
+
+
 class NOWPaymentsService:
-    """
-    NOWPayments cryptocurrency payment service integration.
+    """NOWPayments cryptocurrency payment service integration.
     Documentation: https://documenter.getpostman.com/view/7907941/2s93JRVQ8b
     """
 
@@ -120,8 +132,12 @@ class NOWPaymentsService:
         pay_currency: str,
         description: str,
         sale_mode: str = "subscription",
-    ) -> Optional[str]:
-        """Create a NOWPayments invoice and return the payment URL."""
+    ) -> Optional[NowPaymentsCreateResult]:
+        """Create a NOWPayments payment.
+
+        Returns a dict that may contain either a URL (invoice_url/payment_url/pay_url)
+        or address-based payment details (pay_address/pay_amount/pay_currency).
+        """
         if not self.configured:
             logging.error("NOWPayments not configured")
             return None
@@ -191,25 +207,39 @@ class NOWPaymentsService:
             logging.error(f"Failed to update nowpayments payment record: {e}", exc_info=True)
             return None
 
-        # Return payment URL.
-        # NOWPayments may return different fields depending on API/product:
-        # - invoice_url (common)
-        # - pay_address / payin_address (address only)
-        # - payment_url (some wrappers)
-        # - pay_url (legacy)
-        payment_url = (
-            response.get("invoice_url")
-            or response.get("payment_url")
-            or response.get("pay_url")
-        )
+        # Return both URL (if present) and address payment details (if present)
+        result: NowPaymentsCreateResult = {}
+        for key in (
+            "payment_id",
+            "invoice_url",
+            "payment_url",
+            "pay_url",
+            "pay_address",
+            "pay_amount",
+            "pay_currency",
+            "price_amount",
+            "price_currency",
+            "valid_until",
+        ):
+            if key in response and response.get(key) is not None:
+                result[key] = response.get(key)  # type: ignore
 
-        if not payment_url:
-            logging.error(
-                "NOWPayments response missing payment URL fields (invoice_url/payment_url/pay_url). Response: %s",
-                response,
-            )
+        # Log a clear message when only address-based details are available
+        if not (result.get("invoice_url") or result.get("payment_url") or result.get("pay_url")):
+            if result.get("pay_address") and result.get("pay_amount") and result.get("pay_currency"):
+                logging.info(
+                    "NOWPayments created without URL. Using address payment details: %s %s -> %s",
+                    result.get("pay_amount"),
+                    result.get("pay_currency"),
+                    result.get("pay_address"),
+                )
+            else:
+                logging.error(
+                    "NOWPayments response missing both URL and address payment details. Response: %s",
+                    response,
+                )
 
-        return payment_url
+        return result
 
     def _verify_ipn_signature(self, request_data: bytes, signature: str) -> bool:
         """Verify the IPN callback signature."""

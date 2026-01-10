@@ -62,7 +62,7 @@ async def pay_nowpayments_callback_handler(
     pay_currency = getattr(settings, "NOWPAYMENTS_PAY_CURRENCY", "usdttrc20")
     price_currency = getattr(settings, "NOWPAYMENTS_PRICE_CURRENCY", "usd")
 
-    payment_url = await nowpayments_service.create_payment(
+    create_result = await nowpayments_service.create_payment(
         session=session,
         user_id=user_id,
         months=months,
@@ -72,6 +72,20 @@ async def pay_nowpayments_callback_handler(
         description=payment_description,
         sale_mode=sale_mode,
     )
+
+    payment_url = None
+    pay_address = None
+    pay_amount = None
+    pay_currency_resp = None
+    if create_result:
+        payment_url = (
+            create_result.get("invoice_url")
+            or create_result.get("payment_url")
+            or create_result.get("pay_url")
+        )
+        pay_address = create_result.get("pay_address")
+        pay_amount = create_result.get("pay_amount")
+        pay_currency_resp = create_result.get("pay_currency")
 
     # Extra logging to troubleshoot missing URLs in production
     try:
@@ -122,6 +136,49 @@ async def pay_nowpayments_callback_handler(
                         back_text_key="back_to_payment_methods_button",
                     ),
                     disable_web_page_preview=False,
+                )
+            except Exception:
+                pass
+        try:
+            await callback.answer()
+        except Exception:
+            pass
+        return
+
+    # Fallback: NOWPayments may return only address-based payment details (no invoice_url)
+    if pay_address and pay_amount and pay_currency_resp:
+        manual_text = get_text(
+            key="nowpayments_manual_payment_message",
+            pay_amount=pay_amount,
+            pay_currency=pay_currency_resp,
+            pay_address=pay_address,
+        )
+        try:
+            await callback.message.edit_text(
+                manual_text,
+                reply_markup=get_payment_url_keyboard(
+                    f"https://nowpayments.io/payment/?currency={pay_currency_resp}",
+                    current_lang,
+                    i18n,
+                    back_callback=f"subscribe_period:{human_value}",
+                    back_text_key="back_to_payment_methods_button",
+                ),
+                disable_web_page_preview=True,
+                parse_mode="HTML",
+            )
+        except Exception:
+            try:
+                await callback.message.answer(
+                    manual_text,
+                    reply_markup=get_payment_url_keyboard(
+                        f"https://nowpayments.io/payment/?currency={pay_currency_resp}",
+                        current_lang,
+                        i18n,
+                        back_callback=f"subscribe_period:{human_value}",
+                        back_text_key="back_to_payment_methods_button",
+                    ),
+                    disable_web_page_preview=True,
+                    parse_mode="HTML",
                 )
             except Exception:
                 pass

@@ -63,6 +63,7 @@
   "payment_description_traffic": "Traffic package {traffic_gb} GB",
   "payment_link_message": "To pay for {months} mo. subscription, click the button below:",
   "payment_link_message_traffic": "To pay for a {traffic_gb} GB package, tap the button below:",
+  "nowpayments_manual_payment_message": "To pay, send exactly <b>{pay_amount} {pay_currency}</b> to the address below.\n\nAddress: <code>{pay_address}</code>\n\nAfter payment, the status will update automatically (usually within a few minutes).",
   "free_kassa_order_info": "Order #{order_id} from {date}",
   "payment_invoice_sent_message": "Telegram has sent the invoice above. Complete the payment or pick another method below.",
   "payment_invoice_sent_message_traffic": "Invoice for {traffic_gb} GB sent above. Complete the payment or pick another method below.",
