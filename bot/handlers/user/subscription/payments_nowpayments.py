@@ -96,8 +96,11 @@ async def pay_nowpayments_callback_handler(
         else get_text("payment_description_subscription", months=int(months))
     )
 
-    # Get the pay currency from settings, default to USDT
-    pay_currency = getattr(settings, "NOWPAYMENTS_PAY_CURRENCY", "usdttrc20")
+    # Get the pay currency from settings.
+    # If empty/None -> do not fix pay_currency and let user choose crypto on NOWPayments page.
+    pay_currency = getattr(settings, "NOWPAYMENTS_PAY_CURRENCY", None)
+    if isinstance(pay_currency, str):
+        pay_currency = pay_currency.strip() or None
     price_currency = getattr(settings, "NOWPAYMENTS_PRICE_CURRENCY", "usd")
 
     create_result = await nowpayments_service.create_payment(

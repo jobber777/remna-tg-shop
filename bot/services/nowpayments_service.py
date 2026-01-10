@@ -144,7 +144,7 @@ class NOWPaymentsService:
         months: float,
         price_amount: float,
         price_currency: str,
-        pay_currency: str,
+        pay_currency: Optional[str],
         description: str,
         sale_mode: str = "subscription",
     ) -> Optional[NowPaymentsCreateResult]:
@@ -190,13 +190,16 @@ class NOWPaymentsService:
         payment_data: Dict[str, Any] = {
             "price_amount": price_amount,
             "price_currency": price_currency,
-            "pay_currency": pay_currency,
             "ipn_callback_url": self.settings.nowpayments_full_webhook_url,
             "order_id": str(payment_record.payment_id),
             "order_description": description,
             "success_url": self.settings.NOWPAYMENTS_SUCCESS_URL or f"https://t.me/{(await self.bot.get_me()).username}",
             "cancel_url": self.settings.NOWPAYMENTS_CANCEL_URL or f"https://t.me/{(await self.bot.get_me()).username}",
         }
+
+        # pay_currency is optional in NOWPayments: when omitted, payer can choose crypto on hosted checkout
+        if pay_currency:
+            payment_data["pay_currency"] = pay_currency
 
         # Sandbox-only: allow simulation of payment result
         sandbox_case = getattr(self.settings, "NOWPAYMENTS_SANDBOX_CASE", None)
