@@ -43,6 +43,7 @@ class NOWPaymentsService:
     """
 
     API_BASE_URL = "https://api.nowpayments.io/v1"
+    SANDBOX_API_BASE_URL = "https://api-sandbox.nowpayments.io/v1"
 
     def __init__(
         self,
@@ -65,6 +66,16 @@ class NOWPaymentsService:
         self.referral_service = referral_service
         self.configured = bool(api_key and ipn_secret)
 
+        explicit_base_url = getattr(settings, "NOWPAYMENTS_API_BASE_URL", None)
+        if explicit_base_url:
+            self.api_base_url = str(explicit_base_url).rstrip("/")
+        else:
+            self.api_base_url = (
+                self.SANDBOX_API_BASE_URL
+                if getattr(settings, "NOWPAYMENTS_SANDBOX", False)
+                else self.API_BASE_URL
+            )
+
         if not self.configured:
             logging.warning("NOWPayments API key or IPN secret not provided. NOWPayments disabled")
 
@@ -79,7 +90,7 @@ class NOWPaymentsService:
             logging.error("NOWPayments not configured")
             return None
 
-        url = f"{self.API_BASE_URL}/{endpoint}"
+        url = f"{self.api_base_url}/{endpoint}"
         headers = {
             "x-api-key": self.api_key,
             "Content-Type": "application/json",
@@ -176,7 +187,7 @@ class NOWPaymentsService:
         }
 
         # Create payment request
-        payment_data = {
+        payment_data: Dict[str, Any] = {
             "price_amount": price_amount,
             "price_currency": price_currency,
             "pay_currency": pay_currency,
@@ -186,6 +197,11 @@ class NOWPaymentsService:
             "success_url": self.settings.NOWPAYMENTS_SUCCESS_URL or f"https://t.me/{(await self.bot.get_me()).username}",
             "cancel_url": self.settings.NOWPAYMENTS_CANCEL_URL or f"https://t.me/{(await self.bot.get_me()).username}",
         }
+
+        # Sandbox-only: allow simulation of payment result
+        sandbox_case = getattr(self.settings, "NOWPAYMENTS_SANDBOX_CASE", None)
+        if getattr(self.settings, "NOWPAYMENTS_SANDBOX", False) and sandbox_case:
+            payment_data["case"] = sandbox_case
 
         response = await self._make_request("POST", "payment", payment_data)
 

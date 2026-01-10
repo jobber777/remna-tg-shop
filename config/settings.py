@@ -68,6 +68,18 @@ class Settings(BaseSettings):
         default=True,
         description="Verify NOWPayments IPN webhook signature (x-nowpayments-sig). Disable only for debugging.",
     )
+    NOWPAYMENTS_SANDBOX: bool = Field(
+        default=False,
+        description="Use NOWPayments sandbox environment (account-sandbox.nowpayments.io).",
+    )
+    NOWPAYMENTS_API_BASE_URL: Optional[str] = Field(
+        default=None,
+        description="Override NOWPayments API base URL (advanced). Example: https://api-sandbox.nowpayments.io/v1",
+    )
+    NOWPAYMENTS_SANDBOX_CASE: Optional[str] = Field(
+        default=None,
+        description="Sandbox-only: set to 'success' or 'fail' to simulate payment result.",
+    )
     NOWPAYMENTS_PAY_CURRENCY: str = Field(
         default="usdttrc20",
         description="Default cryptocurrency for payments (e.g., btc, eth, usdttrc20, ltc)"
