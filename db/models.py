@@ -105,6 +105,11 @@ class Payment(Base):
     status = Column(String, nullable=False, index=True)
     description = Column(String, nullable=True)
     subscription_duration_months = Column(Integer, nullable=True)
+    # NOWPayments hosted payment page details (for our own checkout page)
+    nowpayments_pay_address = Column(String, nullable=True)
+    nowpayments_pay_amount = Column(Float, nullable=True)
+    nowpayments_pay_currency = Column(String, nullable=True)
+    nowpayments_valid_until = Column(DateTime(timezone=True), nullable=True)
     promo_code_id = Column(Integer,
                            ForeignKey("promo_codes.promo_code_id"),
                            nullable=True)

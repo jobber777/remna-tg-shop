@@ -175,6 +175,42 @@ async def update_provider_payment_and_status(
     return payment
 
 
+async def update_nowpayments_payment_details(
+    session: AsyncSession,
+    payment_db_id: int,
+    *,
+    pay_address: Optional[str] = None,
+    pay_amount: Optional[float] = None,
+    pay_currency: Optional[str] = None,
+    valid_until=None,
+) -> Optional[Payment]:
+    """Store NOWPayments address-based payment details for hosted payment page."""
+    payment = await get_payment_by_db_id(session, payment_db_id)
+    if not payment:
+        logging.warning(
+            "Payment record with DB ID %s not found for nowpayments details update.",
+            payment_db_id,
+        )
+        return None
+
+    if pay_address is not None:
+        payment.nowpayments_pay_address = pay_address
+    if pay_amount is not None:
+        try:
+            payment.nowpayments_pay_amount = float(pay_amount)
+        except Exception:
+            pass
+    if pay_currency is not None:
+        payment.nowpayments_pay_currency = pay_currency
+    if valid_until is not None:
+        payment.nowpayments_valid_until = valid_until
+
+    payment.updated_at = func.now()
+    await session.flush()
+    await session.refresh(payment)
+    return payment
+
+
 async def get_financial_statistics(session: AsyncSession) -> Dict[str, Any]:
     """Get comprehensive financial statistics."""
     from datetime import datetime, timedelta

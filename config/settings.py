@@ -48,6 +48,13 @@ class Settings(BaseSettings):
 
     WEBHOOK_BASE_URL: Optional[str] = None
 
+    # Base URL for hosted payment pages (can be the same as WEBHOOK_BASE_URL)
+    PAYMENT_BASE_URL: Optional[str] = None
+    PAYMENT_LINK_SECRET: Optional[str] = Field(
+        default=None,
+        description="Secret used to sign hosted payment page tokens. If unset, NOWPayments IPN secret will be used.",
+    )
+
     CRYPTOPAY_TOKEN: Optional[str] = None
     CRYPTOPAY_NETWORK: str = Field(default="mainnet")
     CRYPTOPAY_CURRENCY_TYPE: str = Field(default="fiat")
@@ -358,6 +365,11 @@ class Settings(BaseSettings):
         if base:
             return f"{base.rstrip('/')}{self.nowpayments_webhook_path}"
         return None
+
+    @computed_field
+    @property
+    def payment_base_url(self) -> Optional[str]:
+        return self.PAYMENT_BASE_URL or self.WEBHOOK_BASE_URL
 
     # Computed YooKassa receipt fields based on recurring toggle
     @computed_field

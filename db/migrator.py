@@ -112,6 +112,24 @@ def _migration_0003_normalize_referral_codes(connection: Connection) -> None:
         )
     )
 
+def _migration_0004_add_nowpayments_payment_details(connection: Connection) -> None:
+    inspector = inspect(connection)
+    columns: Set[str] = {col["name"] for col in inspector.get_columns("payments")}
+    statements: List[str] = []
+
+    if "nowpayments_pay_address" not in columns:
+        statements.append("ALTER TABLE payments ADD COLUMN nowpayments_pay_address VARCHAR")
+    if "nowpayments_pay_amount" not in columns:
+        statements.append("ALTER TABLE payments ADD COLUMN nowpayments_pay_amount DOUBLE PRECISION")
+    if "nowpayments_pay_currency" not in columns:
+        statements.append("ALTER TABLE payments ADD COLUMN nowpayments_pay_currency VARCHAR")
+    if "nowpayments_valid_until" not in columns:
+        statements.append("ALTER TABLE payments ADD COLUMN nowpayments_valid_until TIMESTAMPTZ")
+
+    for stmt in statements:
+        connection.execute(text(stmt))
+
+
 MIGRATIONS: List[Migration] = [
     Migration(
         id="0001_add_channel_subscription_fields",
@@ -127,6 +145,11 @@ MIGRATIONS: List[Migration] = [
         id="0003_normalize_referral_codes",
         description="Normalize referral codes to uppercase for consistent lookups",
         upgrade=_migration_0003_normalize_referral_codes,
+    ),
+    Migration(
+        id="0004_add_nowpayments_payment_details",
+        description="Add columns to store NOWPayments address-based payment details for hosted payment page",
+        upgrade=_migration_0004_add_nowpayments_payment_details,
     ),
 ]
 
