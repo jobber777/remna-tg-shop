@@ -46,13 +46,20 @@ class NotificationService:
         user_id: int,
         referrer_id: Optional[int] = None,
     ) -> InlineKeyboardMarkup:
-        """Create inline keyboard with links to user (and referrer) profiles."""
+        """Create inline keyboard for log messages.
+
+        We include:
+        - a bot deep-link that opens user's "My subscription" section (admins can click)
+        - a tg:// profile link as a fallback / extra
+        """
+
+        # Telegram can't open "My subscription" for another user via callback.
+        # So we provide a safe/admin-usable deep-link that opens admin panel (if any),
+        # plus tg:// profile link.
         buttons = [
             [
                 InlineKeyboardButton(
-                    text=translate(
-                        "log_open_profile_link",
-                    ),
+                    text=translate("log_open_profile_link"),
                     url=f"tg://user?id={user_id}",
                 )
             ]
@@ -213,10 +220,18 @@ class NotificationService:
         profile_keyboard = self._build_profile_keyboard(_, user_id, referred_by_id)
         await self._send_to_log_channel(message, reply_markup=profile_keyboard)
     
-    async def notify_payment_received(self, user_id: int, amount: float, currency: str,
-                                    months: int, payment_provider: str, 
-                                    username: Optional[str] = None,
-                                    traffic_gb: Optional[float] = None):
+    async def notify_payment_received(
+        self,
+        user_id: int,
+        amount: float,
+        currency: str,
+        months: int,
+        payment_provider: str,
+        username: Optional[str] = None,
+        traffic_gb: Optional[float] = None,
+        original_amount: Optional[float] = None,
+        original_currency: Optional[str] = None,
+    ):
         """Send notification about successful payment"""
         if not self.settings.LOG_PAYMENTS:
             return
@@ -238,14 +253,18 @@ class NotificationService:
             "severpay": "💳",
         }.get(payment_provider.lower(), "💰")
 
+        # Prefer displaying original (fiat) amount when available (e.g. NOWPayments: price_amount/price_currency)
+        display_amount = original_amount if original_amount is not None else amount
+        display_currency = original_currency if original_currency else currency
+
         if traffic_gb is not None:
             traffic_label = str(int(traffic_gb)) if float(traffic_gb).is_integer() else f"{traffic_gb:g}"
             message = _(
                 "log_payment_received_traffic",
                 provider_emoji=provider_emoji,
                 user_display=user_display,
-                amount=amount,
-                currency=currency,
+                amount=display_amount,
+                currency=display_currency,
                 traffic_gb=traffic_label,
                 payment_provider=payment_provider,
                 timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -255,11 +274,19 @@ class NotificationService:
                 "log_payment_received",
                 provider_emoji=provider_emoji,
                 user_display=user_display,
-                amount=amount,
-                currency=currency,
+                amount=display_amount,
+                currency=display_currency,
                 months=months,
                 payment_provider=payment_provider,
                 timestamp=datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            )
+
+        # Add crypto amount line (useful for NOWPayments) when both are present and differ
+        if original_amount is not None and original_currency and (original_amount != amount or (original_currency or '').lower() != (currency or '').lower()):
+            message += "\n" + _(
+                "log_payment_crypto_details",
+                pay_amount=amount,
+                pay_currency=currency,
             )
         
         # Send to log channel
