@@ -108,12 +108,14 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
     if expired:
         expired_banner = '<div class="row warn"><b>Expired:</b> this invoice is past valid_until. Create a new payment.</div>'
 
-    html = f"""<!doctype html>
+    # NOTE: Avoid embedding JS braces in f-strings. We build the HTML body as a plain
+    # string with placeholders, then inject dynamic values via `.format()`.
+    html_template = """<!doctype html>
 <html lang=\"en\">
 <head>
   <meta charset=\"utf-8\" />
   <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
-  <title>{_escape(title)}</title>
+  <title>{title}</title>
   <style>
     body {{ font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#0b1220; color:#e5e7eb; margin:0; }}
     .wrap {{ max-width: 560px; margin: 0 auto; padding: 24px; }}
@@ -131,15 +133,15 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
     <h2>NOWPayments</h2>
     <div class=\"card\">
       <div class=\"muted\">Send exactly</div>
-      <div style=\"font-size:28px; font-weight:800;\">{_escape(amount_str)} {_escape(str(pay_currency).upper())}</div>
+      <div style=\"font-size:28px; font-weight:800;\">{amount} {currency}</div>
       <div class=\"row muted\">To address</div>
-      <div class=\"addr\" id=\"addr\">{_escape(str(pay_address))}</div>
+      <div class=\"addr\" id=\"addr\">{address}</div>
       <div class=\"row\">
         <button onclick=\"copyAddr()\">Copy address</button>
         <button class=\"secondary\" onclick=\"copyAmount()\">Copy amount</button>
       </div>
       <div class=\"row muted\">QR (wallet scan)</div>
-      <img alt=\"QR\" style=\"width: 220px; height: 220px; background:#fff; border-radius:12px;\" src=\"https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={quote(qr_payload)}\" />
+      <img alt=\"QR\" style=\"width: 220px; height: 220px; background:#fff; border-radius:12px;\" src=\"https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={qr}\" />
       {expired_banner}
     </div>
     <p class=\"muted\">After payment, we will activate automatically once NOWPayments sends confirmation.</p>
@@ -150,10 +152,19 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
       navigator.clipboard.writeText(t).then(function(){ alert('Copied'); });
     }
     function copyAmount() {
-      navigator.clipboard.writeText('{_escape(amount_str)}').then(function(){ alert('Copied'); });
+      navigator.clipboard.writeText('{amount}').then(function(){ alert('Copied'); });
     }
   </script>
 </body>
 </html>"""
+
+    html = html_template.format(
+        title=_escape(title),
+        amount=_escape(amount_str),
+        currency=_escape(str(pay_currency).upper()),
+        address=_escape(str(pay_address)),
+        qr=quote(qr_payload),
+        expired_banner=expired_banner,
+    )
 
     return web.Response(text=html, content_type="text/html")
