@@ -385,7 +385,11 @@ class NOWPaymentsService:
 
                 user_id = payment_record.user_id
                 months = payment_record.subscription_duration_months or 0
-                amount = float(data.get("price_amount", payment_record.amount))
+                # price_amount/price_currency = original (fiat) price, pay_amount/pay_currency = crypto
+                price_amount = float(data.get("price_amount", payment_record.amount))
+                price_currency = str(data.get("price_currency", payment_record.currency or "USD"))
+                pay_amount = data.get("pay_amount")
+                pay_currency = str(data.get("pay_currency", "CRYPTO"))
                 sale_mode = "traffic" if self.settings.traffic_sale_mode and months == 0 else "subscription"
                 traffic_gb = months if sale_mode == "traffic" else None
 
@@ -402,7 +406,7 @@ class NOWPaymentsService:
                     session,
                     user_id,
                     int(months) if sale_mode != "traffic" else 0,
-                    amount,
+                    price_amount,
                     payment_db_id,
                     provider="nowpayments",
                     sale_mode=sale_mode,
@@ -491,15 +495,19 @@ class NOWPaymentsService:
                     user = await user_dal.get_user_by_id(session, user_id)
                     await notification_service.notify_payment_received(
                         user_id=user_id,
-                        amount=amount,
-                        currency=data.get("pay_currency", "CRYPTO"),
+                        # crypto actually paid (for reference)
+                        amount=float(pay_amount) if pay_amount is not None else price_amount,
+                        currency=pay_currency,
                         months=int(months) if sale_mode != "traffic" else 0,
                         traffic_gb=traffic_gb if sale_mode == "traffic" else None,
                         payment_provider="nowpayments",
-                        username=user.username if user else None
+                        username=user.username if user else None,
+                        # original fiat price (main display)
+                        original_amount=price_amount,
+                        original_currency=price_currency,
                     )
                 except Exception as e:
-                    logging.error(f"Failed to send nowpayments payment notification: {e}")
+                    logging.error(f"Failed to send nowpayments payment notification: {e}", exc_info=True)
 
                 return web.Response(status=200, text="ok")
 
