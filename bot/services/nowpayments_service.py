@@ -84,6 +84,13 @@ class NOWPaymentsService:
                         if response.status not in [200, 201]:
                             logging.error(f"NOWPayments API error: {response.status} - {response_data}")
                             return None
+                        # Helpful debug when provider response doesn't contain expected URL fields
+                        logging.info(
+                            "NOWPayments API response for %s %s: keys=%s",
+                            method.upper(),
+                            endpoint,
+                            sorted(list(response_data.keys())) if isinstance(response_data, dict) else type(response_data),
+                        )
                         return response_data
         except Exception as e:
             logging.error(f"NOWPayments request failed: {e}", exc_info=True)
@@ -162,8 +169,12 @@ class NOWPaymentsService:
 
         response = await self._make_request("POST", "payment", payment_data)
 
-        if not response or "payment_id" not in response:
-            logging.error("NOWPayments payment creation failed")
+        if not response:
+            logging.error("NOWPayments payment creation failed: empty response")
+            return None
+
+        if "payment_id" not in response:
+            logging.error("NOWPayments payment creation failed: missing payment_id. Response: %s", response)
             return None
 
         # Update payment record with provider payment ID
@@ -180,8 +191,25 @@ class NOWPaymentsService:
             logging.error(f"Failed to update nowpayments payment record: {e}", exc_info=True)
             return None
 
-        # Return payment URL
-        return response.get("invoice_url") or response.get("pay_url")
+        # Return payment URL.
+        # NOWPayments may return different fields depending on API/product:
+        # - invoice_url (common)
+        # - pay_address / payin_address (address only)
+        # - payment_url (some wrappers)
+        # - pay_url (legacy)
+        payment_url = (
+            response.get("invoice_url")
+            or response.get("payment_url")
+            or response.get("pay_url")
+        )
+
+        if not payment_url:
+            logging.error(
+                "NOWPayments response missing payment URL fields (invoice_url/payment_url/pay_url). Response: %s",
+                response,
+            )
+
+        return payment_url
 
     def _verify_ipn_signature(self, request_data: bytes, signature: str) -> bool:
         """Verify the IPN callback signature."""

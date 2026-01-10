@@ -73,6 +73,22 @@ async def pay_nowpayments_callback_handler(
         sale_mode=sale_mode,
     )
 
+    # Extra logging to troubleshoot missing URLs in production
+    try:
+        import logging
+        logging.info(
+            "NOWPayments create_payment result for user_id=%s months=%s amount=%s %s pay_currency=%s sale_mode=%s url_present=%s",
+            user_id,
+            months,
+            price_amount,
+            price_currency,
+            pay_currency,
+            sale_mode,
+            bool(payment_url),
+        )
+    except Exception:
+        pass
+
     if payment_url:
         try:
             await callback.message.edit_text(
