@@ -319,13 +319,13 @@ class NOWPaymentsService:
         signature = request.headers.get("x-nowpayments-sig", "")
         request_body = await request.read()
 
-        # TODO: Fix IPN Secret - currently disabled for testing
-        # Contact NOWPayments support to get the correct IPN Secret
-        if False and not self._verify_ipn_signature(request_body, signature):
-            logging.warning("NOWPayments webhook signature verification failed")
-            return web.Response(status=400, text="invalid_signature")
-        
-        logging.info("NOWPayments webhook signature check SKIPPED (disabled for testing)")
+        # Verify webhook signature (enabled by default; can be disabled via env for debugging)
+        if getattr(self.settings, "NOWPAYMENTS_VERIFY_SIGNATURE", True):
+            if not self._verify_ipn_signature(request_body, signature):
+                logging.warning("NOWPayments webhook signature verification failed")
+                return web.Response(status=400, text="invalid_signature")
+        else:
+            logging.warning("NOWPayments webhook signature verification SKIPPED (NOWPAYMENTS_VERIFY_SIGNATURE=false)")
 
         try:
             data = json.loads(request_body)

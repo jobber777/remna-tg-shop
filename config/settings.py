@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     NOWPAYMENTS_ENABLED: bool = Field(default=False)
     NOWPAYMENTS_API_KEY: Optional[str] = None
     NOWPAYMENTS_IPN_SECRET: Optional[str] = None
+    NOWPAYMENTS_VERIFY_SIGNATURE: bool = Field(
+        default=True,
+        description="Verify NOWPayments IPN webhook signature (x-nowpayments-sig). Disable only for debugging.",
+    )
     NOWPAYMENTS_PAY_CURRENCY: str = Field(
         default="usdttrc20",
         description="Default cryptocurrency for payments (e.g., btc, eth, usdttrc20, ltc)"
