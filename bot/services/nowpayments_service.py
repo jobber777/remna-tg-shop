@@ -372,7 +372,8 @@ class NOWPaymentsService:
         async with self.async_session_factory() as session:
             try:
                 # Get payment record
-                payment_record = await payment_dal.get_payment_by_id(session, payment_db_id)
+                # payment_dal uses get_payment_by_db_id (payment_id column)
+                payment_record = await payment_dal.get_payment_by_db_id(session, payment_db_id)
                 if not payment_record:
                     logging.error(f"Payment record {payment_db_id} not found")
                     return web.Response(status=404, text="payment_not_found")
