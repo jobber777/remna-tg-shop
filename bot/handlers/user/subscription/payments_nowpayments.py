@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.keyboards.inline.user_keyboards import (
     get_payment_url_keyboard,
     get_nowpayments_manual_payment_keyboard,
+    get_nowpayments_currency_choice_keyboard,
 )
 from bot.middlewares.i18n import JsonI18n
 from bot.services.nowpayments_service import NOWPaymentsService
@@ -75,12 +76,73 @@ async def pay_nowpayments_callback_handler(
             pass
         return
 
+    # First step: show crypto currency choices
     try:
         _, data_payload = callback.data.split(":", 1)
         parts = data_payload.split(":")
         months = float(parts[0])
         price_amount = float(parts[1])
         sale_mode = parts[2] if len(parts) > 2 else "subscription"
+    except (ValueError, IndexError):
+        try:
+            await callback.answer(get_text("error_try_again"), show_alert=True)
+        except Exception:
+            pass
+        return
+
+    try:
+        await callback.message.edit_text(
+            get_text("choose_nowpayments_currency"),
+            reply_markup=get_nowpayments_currency_choice_keyboard(
+                months=months,
+                price=price_amount,
+                lang=current_lang,
+                i18n_instance=i18n,
+                sale_mode=sale_mode,
+            ),
+        )
+    except Exception:
+        pass
+    try:
+        await callback.answer()
+    except Exception:
+        pass
+    return
+
+
+@router.callback_query(F.data.startswith("pay_nowpayments_ccy:"))
+async def pay_nowpayments_currency_callback_handler(
+    callback: types.CallbackQuery,
+    settings: Settings,
+    i18n_data: dict,
+    session: AsyncSession,
+    nowpayments_service: NOWPaymentsService,
+):
+    current_lang = i18n_data.get("current_language", settings.DEFAULT_LANGUAGE)
+    i18n: Optional[JsonI18n] = i18n_data.get("i18n_instance")
+    get_text = (lambda key, **kwargs: i18n.gettext(current_lang, key, **kwargs) if i18n else key)
+
+    if not i18n or not callback.message:
+        try:
+            await callback.answer(get_text("error_occurred_try_again"), show_alert=True)
+        except Exception:
+            pass
+        return
+
+    if not nowpayments_service or not getattr(nowpayments_service, "configured", False):
+        try:
+            await callback.answer(get_text("payment_service_unavailable_alert"), show_alert=True)
+        except Exception:
+            pass
+        return
+
+    try:
+        _, data_payload = callback.data.split(":", 1)
+        parts = data_payload.split(":")
+        months = float(parts[0])
+        price_amount = float(parts[1])
+        pay_currency = parts[2]
+        sale_mode = parts[3] if len(parts) > 3 else "subscription"
     except (ValueError, IndexError):
         try:
             await callback.answer(get_text("error_try_again"), show_alert=True)
@@ -96,11 +158,7 @@ async def pay_nowpayments_callback_handler(
         else get_text("payment_description_subscription", months=int(months))
     )
 
-    # Get the pay currency from settings.
-    # If empty/None -> do not fix pay_currency and let user choose crypto on NOWPayments page.
-    pay_currency = getattr(settings, "NOWPAYMENTS_PAY_CURRENCY", None)
-    if isinstance(pay_currency, str):
-        pay_currency = pay_currency.strip() or None
+    # pay_currency is chosen by user via keyboard
     price_currency = getattr(settings, "NOWPAYMENTS_PRICE_CURRENCY", "usd")
 
     create_result = await nowpayments_service.create_payment(

@@ -45,6 +45,7 @@
   "back_to_payment_methods_button": "⬅️ Back",
   "pay_with_cryptopay_button": "💎 CryptoBot",
   "pay_with_nowpayments_button": "💎 NOWPayments",
+  "choose_nowpayments_currency": "Choose cryptocurrency to pay:",
   "pay_with_stars_button": "🌟 Telegram Stars",
   "copy_address_button": "📋 Copy address",
   "connect_button": "🔗 Connect",

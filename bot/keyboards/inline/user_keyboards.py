@@ -193,6 +193,43 @@ def get_payment_url_keyboard(payment_url: str,
     return builder.as_markup()
 
 
+def get_nowpayments_currency_choice_keyboard(
+    months: float,
+    price: float,
+    lang: str,
+    i18n_instance,
+    sale_mode: str = "subscription",
+) -> InlineKeyboardMarkup:
+    """Keyboard to choose crypto currency for NOWPayments payment."""
+    _ = lambda key, **kwargs: i18n_instance.gettext(lang, key, **kwargs)
+    builder = InlineKeyboardBuilder()
+
+    def _format_value(val: float) -> str:
+        return str(int(val)) if float(val).is_integer() else f"{val:g}"
+
+    value_str = _format_value(months)
+    price_str = str(price)
+    suffix = f":{sale_mode}"
+
+    # Row 1
+    builder.row(
+        InlineKeyboardButton(text="BTC", callback_data=f"pay_nowpayments_ccy:{value_str}:{price_str}:btc{suffix}"),
+        InlineKeyboardButton(text="LTC", callback_data=f"pay_nowpayments_ccy:{value_str}:{price_str}:ltc{suffix}"),
+        InlineKeyboardButton(text="ETH", callback_data=f"pay_nowpayments_ccy:{value_str}:{price_str}:eth{suffix}"),
+    )
+    # Row 2
+    builder.row(
+        InlineKeyboardButton(text="USDT (TRC20)", callback_data=f"pay_nowpayments_ccy:{value_str}:{price_str}:usdttrc20{suffix}"),
+        InlineKeyboardButton(text="USDT (ERC20)", callback_data=f"pay_nowpayments_ccy:{value_str}:{price_str}:usdterc20{suffix}"),
+    )
+
+    builder.row(
+        InlineKeyboardButton(text=_(key="back_to_payment_methods_button"), callback_data=f"subscribe_period:{value_str}")
+    )
+
+    return builder.as_markup()
+
+
 def get_nowpayments_manual_payment_keyboard(
     pay_address: str,
     lang: str,
