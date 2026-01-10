@@ -104,6 +104,9 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
 
     # BIP21-like URI works for many wallets; for non-btc it is still useful as a QR payload.
     qr_payload = f"bitcoin:{pay_address}?amount={amount_str}" if str(pay_currency).lower() == "btc" else f"{pay_address}"
+    expired_banner = ""
+    if expired:
+        expired_banner = '<div class="row warn"><b>Expired:</b> this invoice is past valid_until. Create a new payment.</div>'
 
     html = f"""<!doctype html>
 <html lang=\"en\">
@@ -137,7 +140,7 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
       </div>
       <div class=\"row muted\">QR (wallet scan)</div>
       <img alt=\"QR\" style=\"width: 220px; height: 220px; background:#fff; border-radius:12px;\" src=\"https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={quote(qr_payload)}\" />
-      {'<div class="row warn"><b>Expired:</b> this invoice is past valid_until. Create a new payment.</div>' if expired else ''}
+      {expired_banner}
     </div>
     <p class=\"muted\">After payment, we will activate automatically once NOWPayments sends confirmation.</p>
   </div>
