@@ -187,13 +187,44 @@ async def pay_nowpayments_callback_handler(
 
     # Prefer hosted payment page when available
     if hosted_url:
-        try:
-            await callback.message.edit_text(
-                get_text(
+        # Also show address/amount for quick copy (some users prefer to pay directly in wallet)
+        if pay_address and pay_amount and pay_currency_resp:
+            try:
+                text = (
+                    get_text(
+                        key="payment_link_message_traffic" if sale_mode == "traffic" else "payment_link_message",
+                        months=int(months),
+                        traffic_gb=human_value,
+                    )
+                    + "\n\n"
+                    + get_text(
+                        key="nowpayments_manual_payment_message",
+                        pay_amount=pay_amount,
+                        pay_currency=pay_currency_resp,
+                        pay_address=pay_address,
+                    )
+                    + "\n\n"
+                    + get_text(
+                        key="nowpayments_payment_link_extra",
+                        url=hosted_url,
+                    )
+                )
+            except Exception:
+                text = get_text(
                     key="payment_link_message_traffic" if sale_mode == "traffic" else "payment_link_message",
                     months=int(months),
                     traffic_gb=human_value,
-                ),
+                )
+        else:
+            text = get_text(
+                key="payment_link_message_traffic" if sale_mode == "traffic" else "payment_link_message",
+                months=int(months),
+                traffic_gb=human_value,
+            )
+
+        try:
+            await callback.message.edit_text(
+                text,
                 reply_markup=get_payment_url_keyboard(
                     hosted_url,
                     current_lang,
@@ -202,15 +233,12 @@ async def pay_nowpayments_callback_handler(
                     back_text_key="back_to_payment_methods_button",
                 ),
                 disable_web_page_preview=False,
+                parse_mode="HTML",
             )
         except Exception:
             try:
                 await callback.message.answer(
-                    get_text(
-                        key="payment_link_message_traffic" if sale_mode == "traffic" else "payment_link_message",
-                        months=int(months),
-                        traffic_gb=human_value,
-                    ),
+                    text,
                     reply_markup=get_payment_url_keyboard(
                         hosted_url,
                         current_lang,
@@ -219,6 +247,7 @@ async def pay_nowpayments_callback_handler(
                         back_text_key="back_to_payment_methods_button",
                     ),
                     disable_web_page_preview=False,
+                    parse_mode="HTML",
                 )
             except Exception:
                 pass

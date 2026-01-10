@@ -65,6 +65,7 @@
   "payment_link_message": "Для оплаты подписки на {months} мес., нажмите кнопку ниже:",
   "payment_link_message_traffic": "Для оплаты пакета {traffic_gb} ГБ нажмите кнопку ниже:",
   "nowpayments_manual_payment_message": "Для оплаты переведите точно <b>{pay_amount} {pay_currency}</b> на адрес ниже.\n\nАдрес: <code>{pay_address}</code>\n\nПосле оплаты статус обновится автоматически (обычно в течение нескольких минут).",
+  "nowpayments_payment_link_extra": "Ссылка на страницу оплаты: {url}",
   "free_kassa_order_info": "Заказ №{order_id} от {date}",
   "payment_invoice_sent_message": "Счёт Telegram Stars отправлен выше. Нажмите «Оплатить» или вернитесь к выбору способа ниже.",
   "payment_invoice_sent_message_traffic": "Счет на пакет {traffic_gb} ГБ отправлен выше. Нажмите «Оплатить» или вернитесь к выбору способа ниже.",

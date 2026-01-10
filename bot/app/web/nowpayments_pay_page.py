@@ -4,6 +4,7 @@ import hmac
 import logging
 from datetime import datetime, timezone
 from urllib.parse import quote
+from string import Template
 
 from aiohttp import web
 
@@ -123,22 +124,23 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
     except Exception:
         share_url = ""
 
-    html_template = """<!doctype html>
+    # Use Template to avoid `{}` escaping hell in CSS/JS.
+    html_template = Template("""<!doctype html>
 <html lang=\"en\">
 <head>
   <meta charset=\"utf-8\" />
   <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
-  <title>{title}</title>
+  <title>$title</title>
   <style>
-    body {{{{ font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#0b1220; color:#e5e7eb; margin:0; }}}}
-    .wrap {{{{ max-width: 560px; margin: 0 auto; padding: 24px; }}}}
-    .card {{{{ background:#111827; border:1px solid #243042; border-radius:14px; padding:18px; }}}}
-    .muted {{{{ color:#9ca3af; font-size: 14px; }}}}
-    .addr {{{{ word-break: break-all; background:#0b1220; border:1px solid #243042; padding:10px; border-radius:10px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }}}}
-    button {{{{ width:100%; padding:12px 14px; border-radius:10px; border:0; background:#22c55e; color:#052e16; font-weight:700; font-size:16px; cursor:pointer; }}}}
-    button.secondary {{{{ background:#334155; color:#e5e7eb; margin-top:10px; }}}}
-    .warn {{{{ color:#fca5a5; }}}}
-    .row {{{{ margin-top: 12px; }}}}
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#0b1220; color:#e5e7eb; margin:0; }
+    .wrap { max-width: 560px; margin: 0 auto; padding: 24px; }
+    .card { background:#111827; border:1px solid #243042; border-radius:14px; padding:18px; }
+    .muted { color:#9ca3af; font-size: 14px; }
+    .addr { word-break: break-all; background:#0b1220; border:1px solid #243042; padding:10px; border-radius:10px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    button { width:100%; padding:12px 14px; border-radius:10px; border:0; background:#22c55e; color:#052e16; font-weight:700; font-size:16px; cursor:pointer; }
+    button.secondary { background:#334155; color:#e5e7eb; margin-top:10px; }
+    .warn { color:#fca5a5; }
+    .row { margin-top: 12px; }
   </style>
 </head>
 <body>
@@ -146,22 +148,22 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
     <h2>NOWPayments</h2>
     <div class=\"card\">
       <div class=\"muted\">Send exactly</div>
-      <div style=\"font-size:28px; font-weight:800;\">{amount} {currency}</div>
+      <div style=\"font-size:28px; font-weight:800;\">$amount $currency</div>
       <div class=\"row muted\">To address</div>
-      <div class=\"addr\" id=\"addr\">{address}</div>
+      <div class=\"addr\" id=\"addr\">$address</div>
       <div class=\"row\">
         <button onclick=\"copyAddr()\">Copy address</button>
         <button class=\"secondary\" onclick=\"copyAmount()\">Copy amount</button>
       </div>
       <div class=\"row muted\">QR (wallet scan)</div>
-      <img alt=\"QR\" style=\"width: 220px; height: 220px; background:#fff; border-radius:12px;\" src=\"https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={qr}\" />
-      {expired_banner}
+      <img alt=\"QR\" style=\"width: 220px; height: 220px; background:#fff; border-radius:12px;\" src=\"https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=$qr\" />
+      $expired_banner
     </div>
     <div class=\"row\">
       <button class=\"secondary\" onclick=\"copyLink()\">Copy payment link</button>
     </div>
     <div class=\"row muted\">Payment link</div>
-    <div class=\"addr\" id=\"plink\">{share_url}</div>
+    <div class=\"addr\" id=\"plink\">$share_url</div>
     <p class=\"muted\">After payment, we will activate automatically once NOWPayments sends confirmation.</p>
   </div>
   <script>
@@ -170,7 +172,7 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
       navigator.clipboard.writeText(t).then(function(){ alert('Copied'); });
     }
     function copyAmount() {
-      navigator.clipboard.writeText('{amount}').then(function(){ alert('Copied'); });
+      navigator.clipboard.writeText('$amount').then(function(){ alert('Copied'); });
     }
     function copyLink() {
       var t = document.getElementById('plink').innerText;
@@ -178,9 +180,9 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
     }
   </script>
 </body>
-</html>"""
+</html>""")
 
-    html = html_template.format(
+    html = html_template.safe_substitute(
         title=_escape(title),
         amount=_escape(amount_str),
         currency=_escape(str(pay_currency).upper()),
