@@ -110,6 +110,19 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
 
     # NOTE: Avoid embedding JS braces in f-strings. We build the HTML body as a plain
     # string with placeholders, then inject dynamic values via `.format()`.
+    # Python `.format()` treats single `{` / `}` as formatting braces.
+    # For CSS blocks we must escape them as `{{` and `}}`.
+    share_url = ""
+    try:
+        # Prefer externally visible base URL if configured
+        base = getattr(settings, "payment_base_url", None) or getattr(settings, "PAYMENT_BASE_URL", None)
+        if base:
+            share_url = f"{str(base).rstrip('/')}/pay/nowpayments/{token}"
+        else:
+            share_url = str(request.url)
+    except Exception:
+        share_url = ""
+
     html_template = """<!doctype html>
 <html lang=\"en\">
 <head>
@@ -117,15 +130,15 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
   <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />
   <title>{title}</title>
   <style>
-    body {{ font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#0b1220; color:#e5e7eb; margin:0; }}
-    .wrap {{ max-width: 560px; margin: 0 auto; padding: 24px; }}
-    .card {{ background:#111827; border:1px solid #243042; border-radius:14px; padding:18px; }}
-    .muted {{ color:#9ca3af; font-size: 14px; }}
-    .addr {{ word-break: break-all; background:#0b1220; border:1px solid #243042; padding:10px; border-radius:10px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }}
-    button {{ width:100%; padding:12px 14px; border-radius:10px; border:0; background:#22c55e; color:#052e16; font-weight:700; font-size:16px; cursor:pointer; }}
-    button.secondary {{ background:#334155; color:#e5e7eb; margin-top:10px; }}
-    .warn {{ color:#fca5a5; }}
-    .row {{ margin-top: 12px; }}
+    body {{{{ font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#0b1220; color:#e5e7eb; margin:0; }}}}
+    .wrap {{{{ max-width: 560px; margin: 0 auto; padding: 24px; }}}}
+    .card {{{{ background:#111827; border:1px solid #243042; border-radius:14px; padding:18px; }}}}
+    .muted {{{{ color:#9ca3af; font-size: 14px; }}}}
+    .addr {{{{ word-break: break-all; background:#0b1220; border:1px solid #243042; padding:10px; border-radius:10px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }}}}
+    button {{{{ width:100%; padding:12px 14px; border-radius:10px; border:0; background:#22c55e; color:#052e16; font-weight:700; font-size:16px; cursor:pointer; }}}}
+    button.secondary {{{{ background:#334155; color:#e5e7eb; margin-top:10px; }}}}
+    .warn {{{{ color:#fca5a5; }}}}
+    .row {{{{ margin-top: 12px; }}}}
   </style>
 </head>
 <body>
@@ -144,6 +157,11 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
       <img alt=\"QR\" style=\"width: 220px; height: 220px; background:#fff; border-radius:12px;\" src=\"https://api.qrserver.com/v1/create-qr-code/?size=220x220&data={qr}\" />
       {expired_banner}
     </div>
+    <div class=\"row\">
+      <button class=\"secondary\" onclick=\"copyLink()\">Copy payment link</button>
+    </div>
+    <div class=\"row muted\">Payment link</div>
+    <div class=\"addr\" id=\"plink\">{share_url}</div>
     <p class=\"muted\">After payment, we will activate automatically once NOWPayments sends confirmation.</p>
   </div>
   <script>
@@ -153,6 +171,10 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
     }
     function copyAmount() {
       navigator.clipboard.writeText('{amount}').then(function(){ alert('Copied'); });
+    }
+    function copyLink() {
+      var t = document.getElementById('plink').innerText;
+      navigator.clipboard.writeText(t).then(function(){ alert('Copied'); });
     }
   </script>
 </body>
@@ -165,6 +187,7 @@ async def nowpayments_pay_page_route(request: web.Request) -> web.Response:
         address=_escape(str(pay_address)),
         qr=quote(qr_payload),
         expired_banner=expired_banner,
+        share_url=_escape(share_url),
     )
 
     return web.Response(text=html, content_type="text/html")
