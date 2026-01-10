@@ -80,9 +80,12 @@ class Settings(BaseSettings):
         default=None,
         description="Sandbox-only: set to 'success' or 'fail' to simulate payment result.",
     )
-    NOWPAYMENTS_PAY_CURRENCY: str = Field(
-        default="usdttrc20",
-        description="Default cryptocurrency for payments (e.g., btc, eth, usdttrc20, ltc)"
+    NOWPAYMENTS_PAY_CURRENCY: Optional[str] = Field(
+        default=None,
+        description=(
+            "Default cryptocurrency for payments (e.g., btc, eth, usdttrc20, ltc). "
+            "If unset/empty, payer can choose crypto currency on NOWPayments checkout."
+        ),
     )
     NOWPAYMENTS_PRICE_CURRENCY: str = Field(
         default="usd",
