@@ -3,12 +3,48 @@ from typing import Optional
 from aiogram import F, Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.keyboards.inline.user_keyboards import get_payment_url_keyboard
+from bot.keyboards.inline.user_keyboards import (
+    get_payment_url_keyboard,
+    get_nowpayments_manual_payment_keyboard,
+)
 from bot.middlewares.i18n import JsonI18n
 from bot.services.nowpayments_service import NOWPaymentsService
 from config.settings import Settings
 
 router = Router(name="user_subscription_payments_nowpayments_router")
+
+
+@router.callback_query(F.data == "np_copy_addr")
+async def nowpayments_copy_address_handler(
+    callback: types.CallbackQuery,
+    settings: Settings,
+    i18n_data: dict,
+):
+    """Show the last NOWPayments address in an alert for easy copy."""
+    current_lang = i18n_data.get("current_language", settings.DEFAULT_LANGUAGE)
+    i18n: Optional[JsonI18n] = i18n_data.get("i18n_instance")
+    get_text = (lambda key, **kwargs: i18n.gettext(current_lang, key, **kwargs) if i18n else key)
+
+    if not callback.message:
+        return
+
+    text = callback.message.text or callback.message.html_text or ""
+
+    # We render address as: "Адрес: <code>...</code>" (ru) / "Address: <code>...</code>" (en)
+    import re
+    m = re.search(r"<code>([^<]+)</code>", text)
+    address = m.group(1) if m else None
+    if not address:
+        try:
+            await callback.answer(get_text("error_try_again"), show_alert=True)
+        except Exception:
+            pass
+        return
+
+    try:
+        await callback.answer(f"{address}", show_alert=True)
+    except Exception:
+        pass
 
 
 @router.callback_query(F.data.startswith("pay_nowpayments:"))
@@ -156,10 +192,10 @@ async def pay_nowpayments_callback_handler(
         try:
             await callback.message.edit_text(
                 manual_text,
-                reply_markup=get_payment_url_keyboard(
-                    f"https://nowpayments.io/payment/?currency={pay_currency_resp}",
-                    current_lang,
-                    i18n,
+                reply_markup=get_nowpayments_manual_payment_keyboard(
+                    pay_address=str(pay_address),
+                    lang=current_lang,
+                    i18n_instance=i18n,
                     back_callback=f"subscribe_period:{human_value}",
                     back_text_key="back_to_payment_methods_button",
                 ),
@@ -170,10 +206,10 @@ async def pay_nowpayments_callback_handler(
             try:
                 await callback.message.answer(
                     manual_text,
-                    reply_markup=get_payment_url_keyboard(
-                        f"https://nowpayments.io/payment/?currency={pay_currency_resp}",
-                        current_lang,
-                        i18n,
+                    reply_markup=get_nowpayments_manual_payment_keyboard(
+                        pay_address=str(pay_address),
+                        lang=current_lang,
+                        i18n_instance=i18n,
                         back_callback=f"subscribe_period:{human_value}",
                         back_text_key="back_to_payment_methods_button",
                     ),

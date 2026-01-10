@@ -46,6 +46,7 @@
   "pay_with_cryptopay_button": "💎 CryptoBot",
   "pay_with_nowpayments_button": "💎 NOWPayments",
   "pay_with_stars_button": "🌟 Telegram Stars",
+  "copy_address_button": "📋 Скопировать адрес",
   "connect_button": "🔗 Подключиться",
 
   "devices_button": "📱 Мои устройства ({current_devices}/{max_devices})",

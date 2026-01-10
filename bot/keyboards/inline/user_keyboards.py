@@ -193,6 +193,27 @@ def get_payment_url_keyboard(payment_url: str,
     return builder.as_markup()
 
 
+def get_nowpayments_manual_payment_keyboard(
+    pay_address: str,
+    lang: str,
+    i18n_instance,
+    back_callback: str,
+    back_text_key: str = "back_to_payment_methods_button",
+) -> InlineKeyboardMarkup:
+    """Keyboard for manual (address-based) NOWPayments payments.
+
+    Telegram doesn't support copying text directly from inline keyboards,
+    so we provide a callback button that shows the address in an alert.
+    """
+    _ = lambda key, **kwargs: i18n_instance.gettext(lang, key, **kwargs)
+    builder = InlineKeyboardBuilder()
+    # Keep callback_data short to fit Telegram limits
+    builder.button(text=_(key="copy_address_button"), callback_data="np_copy_addr")
+    builder.button(text=_(key=back_text_key), callback_data=back_callback)
+    builder.adjust(1)
+    return builder.as_markup()
+
+
 def get_yk_autopay_choice_keyboard(
     months: int,
     price: float,
