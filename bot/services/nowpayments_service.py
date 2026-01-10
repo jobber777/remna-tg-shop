@@ -18,13 +18,17 @@ from bot.services.notification_service import NotificationService
 from db.dal import payment_dal, user_dal
 from bot.utils.text_sanitizer import sanitize_display_name, username_for_display
 from bot.utils.config_link import prepare_config_links
+from datetime import datetime
+from bot.app.web.nowpayments_pay_page import build_nowpayments_pay_token
 
 
 class NowPaymentsCreateResult(TypedDict, total=False):
+    payment_db_id: int
     payment_id: str
     invoice_url: str
     payment_url: str
     pay_url: str
+    hosted_url: str
     pay_address: str
     pay_amount: float
     pay_currency: str
@@ -201,6 +205,30 @@ class NOWPaymentsService:
                 str(response["payment_id"]),
                 response.get("payment_status", "waiting"),
             )
+            # Store address-based details for our hosted payment page
+            valid_until_dt = None
+            try:
+                if response.get("valid_until"):
+                    valid_until_dt = datetime.fromisoformat(str(response["valid_until"]).replace("Z", "+00:00"))
+            except Exception:
+                valid_until_dt = None
+
+            try:
+                await payment_dal.update_nowpayments_payment_details(
+                    session,
+                    payment_record.payment_id,
+                    pay_address=response.get("pay_address"),
+                    pay_amount=response.get("pay_amount"),
+                    pay_currency=response.get("pay_currency"),
+                    valid_until=valid_until_dt,
+                )
+            except Exception:
+                # Non-fatal: payment still exists, details can be missing
+                logging.warning(
+                    "Failed to store NOWPayments payment details for payment_db_id=%s",
+                    payment_record.payment_id,
+                    exc_info=True,
+                )
             await session.commit()
         except Exception as e:
             await session.rollback()
@@ -209,6 +237,7 @@ class NOWPaymentsService:
 
         # Return both URL (if present) and address payment details (if present)
         result: NowPaymentsCreateResult = {}
+        result["payment_db_id"] = int(payment_record.payment_id)
         for key in (
             "payment_id",
             "invoice_url",
@@ -223,6 +252,19 @@ class NOWPaymentsService:
         ):
             if key in response and response.get(key) is not None:
                 result[key] = response.get(key)  # type: ignore
+
+        # Hosted payment page (our own)
+        try:
+            if self.settings.payment_base_url:
+                token = build_nowpayments_pay_token(self.settings, payment_record.payment_id)
+                result["hosted_url"] = f"{self.settings.payment_base_url.rstrip('/')}/pay/nowpayments/{token}"
+        except Exception:
+            # Non-fatal
+            logging.warning(
+                "Failed to build hosted payment URL for payment_db_id=%s",
+                payment_record.payment_id,
+                exc_info=True,
+            )
 
         # Log a clear message when only address-based details are available
         if not (result.get("invoice_url") or result.get("payment_url") or result.get("pay_url")):

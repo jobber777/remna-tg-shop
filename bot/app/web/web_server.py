@@ -56,6 +56,7 @@ async def build_and_start_web_app(
     from bot.services.platega_service import platega_webhook_route
     from bot.services.severpay_service import severpay_webhook_route
     from bot.services.nowpayments_service import nowpayments_webhook_route
+    from bot.app.web.nowpayments_pay_page import nowpayments_pay_page_route
 
     cp_path = settings.cryptopay_webhook_path
     if cp_path.startswith("/"):
@@ -92,6 +93,10 @@ async def build_and_start_web_app(
     if panel_path.startswith("/"):
         app.router.add_post(panel_path, panel_webhook_route)
         logging.info(f"Panel webhook route configured at: [POST] {panel_path}")
+
+    # Hosted payment page for NOWPayments (our own checkout)
+    app.router.add_get("/pay/nowpayments/{token}", nowpayments_pay_page_route)
+    logging.info("NOWPayments hosted pay page route configured at: [GET] /pay/nowpayments/{token}")
 
     web_app_runner = web.AppRunner(app)
     await web_app_runner.setup()

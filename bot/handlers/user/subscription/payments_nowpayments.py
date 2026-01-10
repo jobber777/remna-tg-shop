@@ -10,6 +10,7 @@ from bot.keyboards.inline.user_keyboards import (
 from bot.middlewares.i18n import JsonI18n
 from bot.services.nowpayments_service import NOWPaymentsService
 from config.settings import Settings
+from bot.app.web.nowpayments_pay_page import build_nowpayments_pay_token
 
 router = Router(name="user_subscription_payments_nowpayments_router")
 
@@ -30,10 +31,11 @@ async def nowpayments_copy_address_handler(
 
     text = callback.message.text or callback.message.html_text or ""
 
-    # We render address as: "Адрес: <code>...</code>" (ru) / "Address: <code>...</code>" (en)
+    # In the manual payment message we render address as: "... <code>ADDRESS</code>"
+    # There can be multiple <code> blocks in other messages, so we take the LAST one.
     import re
-    m = re.search(r"<code>([^<]+)</code>", text)
-    address = m.group(1) if m else None
+    codes = re.findall(r"<code>([^<]+)</code>", text)
+    address = codes[-1] if codes else None
     if not address:
         try:
             await callback.answer(get_text("error_try_again"), show_alert=True)
@@ -113,12 +115,14 @@ async def pay_nowpayments_callback_handler(
     pay_address = None
     pay_amount = None
     pay_currency_resp = None
+    hosted_url = None
     if create_result:
         payment_url = (
             create_result.get("invoice_url")
             or create_result.get("payment_url")
             or create_result.get("pay_url")
         )
+        hosted_url = create_result.get("hosted_url")
         pay_address = create_result.get("pay_address")
         pay_amount = create_result.get("pay_amount")
         pay_currency_resp = create_result.get("pay_currency")
@@ -181,7 +185,50 @@ async def pay_nowpayments_callback_handler(
             pass
         return
 
-    # Fallback: NOWPayments may return only address-based payment details (no invoice_url)
+    # Prefer hosted payment page when available
+    if hosted_url:
+        try:
+            await callback.message.edit_text(
+                get_text(
+                    key="payment_link_message_traffic" if sale_mode == "traffic" else "payment_link_message",
+                    months=int(months),
+                    traffic_gb=human_value,
+                ),
+                reply_markup=get_payment_url_keyboard(
+                    hosted_url,
+                    current_lang,
+                    i18n,
+                    back_callback=f"subscribe_period:{human_value}",
+                    back_text_key="back_to_payment_methods_button",
+                ),
+                disable_web_page_preview=False,
+            )
+        except Exception:
+            try:
+                await callback.message.answer(
+                    get_text(
+                        key="payment_link_message_traffic" if sale_mode == "traffic" else "payment_link_message",
+                        months=int(months),
+                        traffic_gb=human_value,
+                    ),
+                    reply_markup=get_payment_url_keyboard(
+                        hosted_url,
+                        current_lang,
+                        i18n,
+                        back_callback=f"subscribe_period:{human_value}",
+                        back_text_key="back_to_payment_methods_button",
+                    ),
+                    disable_web_page_preview=False,
+                )
+            except Exception:
+                pass
+        try:
+            await callback.answer()
+        except Exception:
+            pass
+        return
+
+    # Fallback (should be rare): show raw address in Telegram
     if pay_address and pay_amount and pay_currency_resp:
         manual_text = get_text(
             key="nowpayments_manual_payment_message",
@@ -202,24 +249,6 @@ async def pay_nowpayments_callback_handler(
                 disable_web_page_preview=True,
                 parse_mode="HTML",
             )
-        except Exception:
-            try:
-                await callback.message.answer(
-                    manual_text,
-                    reply_markup=get_nowpayments_manual_payment_keyboard(
-                        pay_address=str(pay_address),
-                        lang=current_lang,
-                        i18n_instance=i18n,
-                        back_callback=f"subscribe_period:{human_value}",
-                        back_text_key="back_to_payment_methods_button",
-                    ),
-                    disable_web_page_preview=True,
-                    parse_mode="HTML",
-                )
-            except Exception:
-                pass
-        try:
-            await callback.answer()
         except Exception:
             pass
         return
